@@ -1,0 +1,164 @@
+{
+  "surplus_thresholds": {
+    "mild": {
+      "min_over_kcal": 1,
+      "max_over_kcal": 250,
+      "title": "Mild Calorie Surplus Detected",
+      "severity": "mild",
+      "badge": "Mild Surplus (+1 to 250 kcal)",
+      "color": "#f59e0b",
+      "bg_color": "#fffbeb",
+      "border_color": "#fcd34d",
+      "summary": "You have slightly exceeded your target daily calorie intake. This minor surplus is easily managed with light physical activity and targeted low-calorie balancing foods.",
+      "short_term_effects": [
+        "Temporary digestive fullness and mild post-meal lethargy.",
+        "Slight elevation in postprandial blood glucose and insulin levels.",
+        "Mild fluid retention if logged items were high in sodium or refined carbohydrates."
+      ],
+      "long_term_risks": [
+        "No significant risk if isolated to a single day.",
+        "Repeated mild surplus across weeks can lead to gradual adipose accumulation (~0.25 kg per week)."
+      ],
+      "actionable_remedies": [
+        "Take a brisk 15 to 25-minute walk after meals to utilize circulating glucose.",
+        "Drink 500 ml of plain water or unsweetened green tea to support metabolic oxidation.",
+        "Keep remaining meals light, prioritizing high-fiber vegetables, clear broths, and lean proteins."
+      ]
+    },
+    "moderate": {
+      "min_over_kcal": 251,
+      "max_over_kcal": 550,
+      "title": "Moderate Calorie Surplus Warning",
+      "severity": "moderate",
+      "badge": "Moderate Surplus (+251 to 550 kcal)",
+      "color": "#ea580c",
+      "bg_color": "#fff7ed",
+      "border_color": "#fdba74",
+      "summary": "You have exceeded your planned daily calorie budget by 250+ kcal. Active digestive recovery and ultra-light compensatory foods are recommended to restore balance.",
+      "short_term_effects": [
+        "Noticeable sluggishness, brain fog, and postprandial drowsiness.",
+        "Increased gastric acid production leading to reflux, heartburn, or bloating.",
+        "Elevated core body temperature at night, potentially disturbing deep sleep cycles."
+      ],
+      "long_term_risks": [
+        "Surplus energy is converted by the liver into triglycerides and stored in adipose tissue.",
+        "Frequent moderate surplus impairs cellular insulin sensitivity and strains lipid metabolism."
+      ],
+      "actionable_remedies": [
+        "Engage in a 25 to 35-minute continuous brisk walk to stimulate GLUT4 glucose uptake in muscle.",
+        "Strictly avoid high-glycemic carbohydrates, fried snacks, and sugary beverages today.",
+        "Hydrate with 600-800 ml of water and select zero-starch recovery foods from the list below."
+      ]
+    },
+    "severe": {
+      "min_over_kcal": 551,
+      "max_over_kcal": 99999,
+      "title": "Significant Calorie Excess Alert",
+      "severity": "severe",
+      "badge": "High Surplus (> 550 kcal)",
+      "color": "#dc2626",
+      "bg_color": "#fef2f2",
+      "border_color": "#fca5a5",
+      "summary": "Your cumulative caloric intake is substantially higher than your Total Daily Energy Expenditure. Immediate metabolic recovery and strict calorie-offsetting foods are strongly advised.",
+      "short_term_effects": [
+        "Acute metabolic overload: elevated blood triglycerides and high pancreatic insulin demand.",
+        "Abdominal distension, sluggish gastric emptying, and gastroesophageal reflux (GERD).",
+        "Impaired nighttime sleep architecture, elevated resting heart rate, and morning fatigue."
+      ],
+      "long_term_risks": [
+        "Accelerated visceral fat deposition around internal abdominal organs.",
+        "Increased risk of non-alcoholic fatty liver disease (NAFLD) and chronic insulin resistance.",
+        "Heightened vascular LDL/ApoB stress and systemic inflammation."
+      ],
+      "actionable_remedies": [
+        "Perform a 35 to 50-minute moderate-paced walk or cycling session to burn surplus energy.",
+        "Adopt a strict zero-starch, high-fiber recovery intake using the dynamic low-calorie options below.",
+        "Maintain hydration with 1 liter of water and unsweetened herbal or green tea; prioritize early sleep."
+      ]
+    }
+  },
+  "food_profile_cautions": {
+    "biryani_rich_rice": {
+      "keywords": ["biryani", "kacchi", "tehari", "polao", "pulao", "khichuri", "fried rice", "morog"],
+      "caution": "Dense combination of refined rice, ghee/oil, and rich meats elevates postprandial triglycerides and glycemic load.",
+      "mitigation": "Pair with fresh cucumber/onion salad, borhani/lemon water, and a 25-minute post-meal walk."
+    },
+    "fried_snacks_breads": {
+      "keywords": ["paratha", "luchi", "puri", "shingara", "singara", "samosa", "samucha", "pakora", "piaju", "beguni", "fried", "fries", "crispy", "tempura", "chips", "doughnut", "jalebi", "jilapi"],
+      "caution": "Deep-fried preparation introduces oxidized lipids and concentrated calories that slow gastric emptying and raise LDL cholesterol.",
+      "mitigation": "Hydrate with warm water or unsweetened green tea; replace next meal fats with steamed leafy greens."
+    },
+    "sweets_sugars": {
+      "keywords": ["roshogolla", "rasgulla", "mishti", "gulab", "sandesh", "chomchom", "halwa", "payesh", "kheer", "cake", "cookie", "candy", "chocolate", "ice cream", "sugar", "syrup", "soda", "cola", "sweetened", "pastry", "pudding", "donut"],
+      "caution": "Rapidly absorbed simple sugars trigger sharp blood glucose and insulin spikes followed by reactive fatigue.",
+      "mitigation": "Follow with fiber-rich raw vegetables or unsweetened tea and 15-20 minutes of light walking to clear blood glucose."
+    },
+    "red_meat_rich_curry": {
+      "keywords": ["beef", "mutton", "lamb", "pork", "korma", "bhuna", "nihari", "rezala", "kala bhuna", "sausage", "bacon", "steak", "ribs"],
+      "caution": "High saturated fat and heme-iron density increase digestive workload and post-meal lipidemia.",
+      "mitigation": "Balance the day with high-potassium vegetables (spinach, bottle gourd, tomato) and avoid additional heavy fats."
+    },
+    "dairy_butter_ghee": {
+      "keywords": ["ghee", "butter", "cream", "cheese", "paneer", "malai", "condensed milk", "whole milk", "mayonnaise"],
+      "caution": "Concentrated saturated milk fats rapidly consume calorie and saturated-fat budgets in small portions.",
+      "mitigation": "Keep remaining meals lean and plant-forward; choose fat-free broths or steamed greens."
+    },
+    "refined_grains": {
+      "keywords": ["white rice", "bhat", "white bread", "naan", "pasta", "noodle", "macaroni", "biscuit", "cracker", "flour", "bun"],
+      "caution": "Low-fiber refined starch digests rapidly and can raise postprandial glucose when eaten in large portions without protein or fiber.",
+      "mitigation": "Combine with fibrous vegetables, dal/lentils, or lean fish to flatten the glycemic curve."
+    },
+    "high_sodium_pickles_fastfood": {
+      "keywords": ["achaar", "pickle", "chutney", "chanachur", "instant", "fast food", "burger", "pizza", "soup,canned", "cured", "salted", "soy sauce"],
+      "caution": "Elevated sodium load promotes water retention, bloating, and transient blood pressure elevation.",
+      "mitigation": "Increase plain water intake and eat potassium-dense hydrating foods (cucumber, spinach, coconut water)."
+    },
+    "fish_seafood": {
+      "keywords": ["ilish", "hilsha", "fish", "salmon", "shrimp", "prawn", "chingri", "rui", "katla", "tuna", "crab", "lobster", "shutki"],
+      "caution": "Rich in protein and omega fats; watch portion oil/gravy calories and shellfish cholesterol or dried-fish sodium.",
+      "mitigation": "Favor steamed, grilled, or light jhol preparations paired with leafy vegetables."
+    },
+    "caffeinated_beverages": {
+      "keywords": ["coffee", "espresso", "tea", "cha", "energy drink", "latte", "cappuccino"],
+      "caution": "Watch added sugar and condensed milk calories; excess caffeine late in the evening may disrupt sleep quality.",
+      "mitigation": "Switch to unsweetened green tea or plain water later in the day."
+    }
+  },
+  "recovery_food_guidelines": [
+    {
+      "name": "Cucumber (with peel, raw)",
+      "calories": 15,
+      "serving": "100g (approx. 1 medium)",
+      "macros": "0.7g Protein | 0.1g Fat | 3.6g Carbs",
+      "benefits": "95% water content, highly hydrating, aids in flushing excess sodium and metabolic waste."
+    },
+    {
+      "name": "Lettuce (cos or romaine, raw)",
+      "calories": 17,
+      "serving": "100g (approx. 2 cups shredded)",
+      "macros": "1.2g Protein | 0.3g Fat | 3.3g Carbs",
+      "benefits": "Rich in dietary fiber and folate, provides gastric volume without caloric burden."
+    },
+    {
+      "name": "Spinach (boiled / steamed without fat)",
+      "calories": 23,
+      "serving": "100g (approx. 1/2 cup cooked)",
+      "macros": "3.0g Protein | 0.3g Fat | 3.8g Carbs",
+      "benefits": "Dense in magnesium, potassium, and iron; restores cellular electrolyte balance."
+    },
+    {
+      "name": "Clear Vegetable Broth (fat-free)",
+      "calories": 12,
+      "serving": "1 cup (240ml)",
+      "macros": "0.5g Protein | 0.1g Fat | 2.0g Carbs",
+      "benefits": "Soothes the digestive tract, hydrates, and satisfies hunger without adding stored energy."
+    },
+    {
+      "name": "Green Tea (brewed, unsweetened)",
+      "calories": 2,
+      "serving": "1 cup (240ml)",
+      "macros": "0.2g Protein | 0.0g Fat | 0.0g Carbs",
+      "benefits": "High in EGCG catechins; supports fat oxidation and enhances insulin sensitivity."
+    }
+  ]
+}

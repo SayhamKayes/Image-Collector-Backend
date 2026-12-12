@@ -1,0 +1,21 @@
+# Python & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment files (keep .env.example in git)
+.env
+.env.*
+!.env.example
+
+# Unused legacy large SQLite file (>100MB GitHub limit)
+state.db
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
