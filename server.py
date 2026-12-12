@@ -5,22 +5,17 @@ import json
 import time
 import hmac
 from collections import defaultdict, deque
-import numpy as np
-import pandas as pd
-import torch
 from fastapi import FastAPI, Query, HTTPException, Response, Request, UploadFile, File, Form
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
-from sklearn.impute import SimpleImputer
-from sklearn.preprocessing import MinMaxScaler
 
 def _load_local_env():
     env_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
     try:
         from dotenv import load_dotenv
-        load_dotenv(env_path)
+        load_dotenv(env_path, override=True)
         return
     except ImportError:
         pass
@@ -38,12 +33,12 @@ def _load_local_env():
 
 _load_local_env()
 
-import recommender_models
 import food_utils
 import photo_store
+import user_store
+import excel_export
 
-torch.set_num_threads(1)
-
+ENABLE_ML_MODELS = os.getenv("ENABLE_ML_MODELS", "false").strip().lower() == "true"
 ENABLE_DOCS = os.getenv("ENABLE_DOCS", "false").strip().lower() == "true"
 ENABLE_EXPORT = os.getenv("ENABLE_EXPORT", "false").strip().lower() == "true"
 API_ACCESS_KEY = os.getenv("API_ACCESS_KEY", "").strip()
@@ -119,7 +114,8 @@ app.add_middleware(
     allow_origins=allowed_origins,
     allow_credentials=allow_creds,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Content-Type", "X-Client-Key"],
+    allow_headers=["Content-Type", "X-Client-Key", "Authorization"],
+    expose_headers=["Content-Disposition"],
 )
 
 # ==============================================================================
@@ -135,7 +131,18 @@ STATE = {
 }
 
 def init_system():
-    """Initializes and caches the Master Nutrition Database and Neural Models."""
+    """Optionally initializes legacy Nutrition Dataset and PyTorch models when ENABLE_ML_MODELS=true."""
+    if not ENABLE_ML_MODELS:
+        print("[NutriSense Backend] Running in lightweight Food Collector mode (ENABLE_ML_MODELS=false).")
+        return
+
+    import pandas as pd
+    import torch
+    from sklearn.impute import SimpleImputer
+    from sklearn.preprocessing import MinMaxScaler
+    import recommender_models
+
+    torch.set_num_threads(1)
     backend_dir = os.path.dirname(os.path.abspath(__file__))
     
     # 1. Load Bangladeshi Everyday Staples (190 items)
@@ -278,23 +285,51 @@ def root_status():
 def health_check():
     return {
         "status": "online",
-        "service": "NutriSense AI Health & Nutrition Engine",
+        "service": "NutriSense Food Collector API",
+        "ml_models_enabled": ENABLE_ML_MODELS,
         "total_foods": len(STATE["df"]) if STATE["df"] is not None else 0,
         "transformer_loaded": STATE["transformer_loaded"],
         **photo_store.storage_status()
     }
 
 # ==============================================================================
-# MEAL PHOTO ENDPOINTS (Cloudinary images + Neon Postgres links)
+# AUTHENTICATION, USER PROFILES, MEAL PHOTOS & EXCEL EXPORT
 # ==============================================================================
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def _validate_user(user_id: str) -> str:
-    uid = (user_id or "").strip()
-    if not uid or len(uid) > 128:
-        raise HTTPException(status_code=400, detail="A valid user_id is required.")
-    return uid
+class RegisterInput(BaseModel):
+    username: str
+    password: str
+    name: str
+    age: int = 25
+    gender: str = "Male"
+    height_cm: float = 170.0
+    weight_kg: float = 68.0
+    activity_level: str = "moderate"
+    goal: str = "maintain"
+
+
+class LoginInput(BaseModel):
+    username: str
+    password: str
+
+
+def _extract_bearer_token(request: Request) -> str:
+    auth = request.headers.get("authorization", "").strip()
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    return ""
+
+
+def _require_auth_user(request: Request) -> Dict[str, Any]:
+    token = _extract_bearer_token(request)
+    if not token:
+        raise HTTPException(status_code=401, detail="Please log in to continue.")
+    user = _storage_call(user_store.get_user_by_token, token)
+    if not user:
+        raise HTTPException(status_code=401, detail="Session expired or invalid. Please log in again.")
+    return user
 
 
 def _validate_meal(meal: Optional[str], required: bool = True) -> Optional[str]:
@@ -333,39 +368,108 @@ def _read_image(file: UploadFile) -> bytes:
 def _storage_call(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
+    except user_store.AuthError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc))
     except photo_store.StorageNotConfigured as exc:
         raise HTTPException(status_code=503, detail=str(exc))
+    except photo_store.StoragePermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
     except HTTPException:
         raise
     except Exception as exc:
         print(f"[NutriSense Backend] Storage error: {exc}")
-        raise HTTPException(status_code=502, detail="Photo storage service error. Please try again.")
+        raise HTTPException(status_code=502, detail="Database or storage service error. Please try again.")
+
+
+@app.post("/api/auth/register")
+def auth_register(payload: RegisterInput):
+    token, user = _storage_call(
+        user_store.register_user,
+        username=payload.username,
+        password=payload.password,
+        name=payload.name,
+        age=payload.age,
+        gender=payload.gender,
+        height_cm=payload.height_cm,
+        weight_kg=payload.weight_kg,
+        activity_level=payload.activity_level,
+        goal=payload.goal,
+    )
+    return {"token": token, "user": user}
+
+
+@app.post("/api/auth/login")
+def auth_login(payload: LoginInput):
+    token, user = _storage_call(user_store.login_user, payload.username, payload.password)
+    return {"token": token, "user": user}
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    token = _extract_bearer_token(request)
+    if token:
+        _storage_call(user_store.logout_token, token)
+    return {"logged_out": True}
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    user = _require_auth_user(request)
+    return {"user": user}
+
+
+@app.put("/api/auth/profile")
+def auth_update_profile(payload: UserProfileInput, request: Request):
+    current = _require_auth_user(request)
+    updated = _storage_call(
+        user_store.update_user_profile,
+        user_id=current["id"],
+        name=payload.name,
+        age=payload.age,
+        gender=payload.gender,
+        height_cm=payload.height_cm,
+        weight_kg=payload.weight_kg,
+        activity_level=payload.activity_level,
+        goal=payload.goal,
+    )
+    return {"user": updated}
+
+
+@app.get("/api/users")
+def list_registered_users(request: Request):
+    _require_auth_user(request)
+    return {"users": _storage_call(user_store.list_all_users_with_counts)}
 
 
 @app.get("/api/meal-photos")
-def list_meal_photos(user_id: str = Query(...), log_date: Optional[str] = Query(None)):
-    uid = _validate_user(user_id)
+def list_meal_photos(request: Request, log_date: Optional[str] = Query(None)):
+    user = _require_auth_user(request)
     d = _validate_date(log_date, required=False)
-    return {"photos": _storage_call(photo_store.list_photos, uid, d)}
+    return {"photos": _storage_call(photo_store.list_photos, user["id"], d)}
 
 
 @app.post("/api/meal-photos")
 def create_meal_photo(
+    request: Request,
     file: UploadFile = File(...),
-    user_id: str = Form(...),
     meal: str = Form(...),
     log_date: str = Form(...),
-    user_name: Optional[str] = Form(None),
 ):
-    uid = _validate_user(user_id)
+    user = _require_auth_user(request)
     m = _validate_meal(meal)
     d = _validate_date(log_date)
     data = _read_image(file)
-    uploaded = _storage_call(photo_store.upload_image, data, uid, m)
+    folder_user = f"{user['username']}_{user['id']}"
+    uploaded = _storage_call(photo_store.upload_image, data, folder_user, m)
     try:
         row = _storage_call(
-            photo_store.insert_photo, uid, (user_name or "").strip()[:120] or None, m, d,
-            uploaded["image_url"], uploaded["public_id"]
+            photo_store.insert_photo,
+            user["id"],
+            user["name"],
+            m,
+            d,
+            uploaded["image_url"],
+            uploaded["public_id"],
         )
     except HTTPException:
         photo_store.delete_image(uploaded["public_id"])
@@ -376,38 +480,53 @@ def create_meal_photo(
 @app.put("/api/meal-photos/{photo_id}")
 def update_meal_photo(
     photo_id: int,
-    user_id: str = Form(...),
+    request: Request,
     meal: Optional[str] = Form(None),
     log_date: Optional[str] = Form(None),
     file: Optional[UploadFile] = File(None),
 ):
-    uid = _validate_user(user_id)
+    user = _require_auth_user(request)
     m = _validate_meal(meal, required=False)
     d = _validate_date(log_date, required=False)
-    existing = _storage_call(photo_store.get_photo, photo_id, uid)
+    existing = _storage_call(photo_store.get_photo, photo_id, user["id"])
     if not existing:
         raise HTTPException(status_code=404, detail="Photo not found.")
 
     new_url, new_public_id = None, None
     if file is not None and (file.filename or file.size):
         data = _read_image(file)
-        uploaded = _storage_call(photo_store.upload_image, data, uid, m or existing["meal"])
+        folder_user = f"{user['username']}_{user['id']}"
+        uploaded = _storage_call(photo_store.upload_image, data, folder_user, m or existing["meal"])
         new_url, new_public_id = uploaded["image_url"], uploaded["public_id"]
 
-    row = _storage_call(photo_store.update_photo, photo_id, uid, m, d, new_url, new_public_id)
+    row = _storage_call(photo_store.update_photo, photo_id, user["id"], m, d, new_url, new_public_id)
     if new_public_id:
         photo_store.delete_image(existing.get("public_id"))
     return {"photo": row}
 
 
 @app.delete("/api/meal-photos/{photo_id}")
-def delete_meal_photo(photo_id: int, user_id: str = Query(...)):
-    uid = _validate_user(user_id)
-    row = _storage_call(photo_store.delete_photo, photo_id, uid)
+def delete_meal_photo(photo_id: int, request: Request):
+    user = _require_auth_user(request)
+    row = _storage_call(photo_store.delete_photo, photo_id, user["id"])
     if not row:
         raise HTTPException(status_code=404, detail="Photo not found.")
     photo_store.delete_image(row.get("public_id"))
     return {"deleted": True, "id": photo_id}
+
+
+@app.get("/api/export/excel")
+def export_all_users_excel(request: Request):
+    """Exports all registered users and their meal photo logs as an Excel workbook (one sheet per user)."""
+    _require_auth_user(request)
+    xlsx_bytes = _storage_call(excel_export.generate_users_excel_bytes)
+    date_tag = food_utils.get_bdt_now().strftime("%Y-%m-%d")
+    filename = f"NutriSense_Users_Meals_{date_tag}.xlsx"
+    return Response(
+        content=xlsx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 @app.get("/api/bdt-info")
 def get_bdt_time_and_greetings():
@@ -448,9 +567,13 @@ def calculate_profile(profile: UserProfileInput):
         **bio
     }
 
+def _is_missing(val) -> bool:
+    return val is None or (isinstance(val, float) and math.isnan(val)) or (val != val)
+
+
 def _safe_float(val, default=0.0):
     try:
-        if val is None or pd.isna(val):
+        if _is_missing(val):
             return float(default)
         f = float(val)
         return f if math.isfinite(f) else float(default)
@@ -460,7 +583,7 @@ def _safe_float(val, default=0.0):
 
 def _safe_int(val, default=0):
     try:
-        if val is None or pd.isna(val):
+        if _is_missing(val):
             return int(default)
         f = float(val)
         return int(f) if math.isfinite(f) else int(default)
@@ -469,7 +592,7 @@ def _safe_int(val, default=0):
 
 
 def _safe_str(val, default=""):
-    if val is None or pd.isna(val):
+    if _is_missing(val):
         return default
     s = str(val).strip()
     return s if s else default

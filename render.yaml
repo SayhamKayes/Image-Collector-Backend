@@ -4,11 +4,13 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn server:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
     healthCheckPath: /api/health
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
+      - key: ENABLE_ML_MODELS
+        value: "false"
       - key: CORS_ORIGINS
         sync: false
       - key: ENABLE_DOCS
@@ -18,4 +20,12 @@ services:
       - key: RATE_LIMIT_PER_MIN
         value: "120"
       - key: API_ACCESS_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: CLOUDINARY_URL
+        sync: false
+      - key: CLOUDINARY_FOLDER
+        value: nutrisense/meals
+      - key: CLOUDINARY_UPLOAD_PRESET
         sync: false

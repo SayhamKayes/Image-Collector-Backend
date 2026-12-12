@@ -8,7 +8,10 @@ from datetime import datetime, timezone, timedelta
 import re
 import os
 import json
-import pandas as pd
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
 
 # Bangladesh Standard Time (UTC+6)
 BDT_TIMEZONE = timezone(timedelta(hours=6))
