@@ -332,6 +332,13 @@ def _require_auth_user(request: Request) -> Dict[str, Any]:
     return user
 
 
+def _require_admin_user(request: Request) -> Dict[str, Any]:
+    user = _require_auth_user(request)
+    if not user.get("is_admin"):
+        raise HTTPException(status_code=403, detail="Admin access required.")
+    return user
+
+
 def _validate_meal(meal: Optional[str], required: bool = True) -> Optional[str]:
     if meal is None or meal == "":
         if required:
@@ -437,7 +444,7 @@ def auth_update_profile(payload: UserProfileInput, request: Request):
 
 @app.get("/api/users")
 def list_registered_users(request: Request):
-    _require_auth_user(request)
+    _require_admin_user(request)
     return {"users": _storage_call(user_store.list_all_users_with_counts)}
 
 
@@ -517,8 +524,8 @@ def delete_meal_photo(photo_id: int, request: Request):
 
 @app.get("/api/export/excel")
 def export_all_users_excel(request: Request):
-    """Exports all registered users and their meal photo logs as an Excel workbook (one sheet per user)."""
-    _require_auth_user(request)
+    """Exports all registered users and their meal photo logs as an Excel workbook (admin only)."""
+    _require_admin_user(request)
     xlsx_bytes = _storage_call(excel_export.generate_users_excel_bytes)
     date_tag = food_utils.get_bdt_now().strftime("%Y-%m-%d")
     filename = f"NutriSense_Users_Meals_{date_tag}.xlsx"

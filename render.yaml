@@ -29,3 +29,7 @@ services:
         value: nutrisense/meals
       - key: CLOUDINARY_UPLOAD_PRESET
         sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

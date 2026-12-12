@@ -3,15 +3,19 @@ User accounts, password authentication, session tokens, and per-user profiles in
 """
 import hashlib
 import hmac
+import os
 import re
 import secrets
-from typing import Any, Dict, List, Optional, Tuple
+import threading
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import food_utils
 import photo_store
 
 _USERNAME_RE = re.compile(r"^[a-z0-9._-]{3,32}$")
 _PBKDF2_ITERATIONS = 200_000
+_admin_sync_lock = threading.Lock()
+_admin_synced = False
 
 
 class AuthError(RuntimeError):
@@ -67,11 +71,103 @@ def _verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def _admin_usernames() -> Set[str]:
+    names: Set[str] = set()
+    primary = os.getenv("ADMIN_USERNAME", "").strip().lower()
+    if primary:
+        names.add(primary)
+    raw = os.getenv("ADMIN_USERNAMES", "")
+    for u in raw.split(","):
+        clean = u.strip().lower()
+        if clean:
+            names.add(clean)
+    return names
+
+
+def is_admin_username(username: Optional[str]) -> bool:
+    if not username:
+        return False
+    return username.strip().lower() in _admin_usernames()
+
+
+def sync_admin_account(force: bool = False) -> None:
+    """
+    Ensures the admin user configured via ADMIN_USERNAME + ADMIN_PASSWORD exists
+    and has the exact strong password from environment variables (e.g. Render / .env).
+    """
+    global _admin_synced
+    if _admin_synced and not force:
+        return
+    with _admin_sync_lock:
+        if _admin_synced and not force:
+            return
+        admin_user = os.getenv("ADMIN_USERNAME", "").strip().lower()
+        if not admin_user:
+            raw_list = [u.strip().lower() for u in os.getenv("ADMIN_USERNAMES", "").split(",") if u.strip()]
+            admin_user = raw_list[0] if raw_list else ""
+        admin_pass = os.getenv("ADMIN_PASSWORD", "").strip()
+        admin_name = os.getenv("ADMIN_NAME", "").strip() or (admin_user.title() if admin_user else "Admin")
+
+        if not admin_user or not admin_pass:
+            _admin_synced = True
+            return
+
+        photo_store.ensure_schema()
+        with photo_store._connect() as conn:
+            row = conn.execute(
+                "SELECT id, password_hash FROM users WHERE username = %s", (admin_user,)
+            ).fetchone()
+            if row:
+                if not _verify_password(admin_pass, row["password_hash"]):
+                    new_hash = _hash_password(admin_pass)
+                    conn.execute(
+                        "UPDATE users SET password_hash = %s, updated_at = NOW() WHERE id = %s",
+                        (new_hash, row["id"]),
+                    )
+                    # Revoke old sessions whenever admin password rotates
+                    conn.execute("DELETE FROM user_sessions WHERE user_id = %s", (row["id"],))
+            else:
+                bio = _compute_bio(25, "Male", 170.0, 68.0, "moderate", "maintain")
+                new_hash = _hash_password(admin_pass)
+                conn.execute(
+                    """
+                    INSERT INTO users (
+                        username, name, password_hash,
+                        age, gender, height_cm, weight_kg, activity_level, goal,
+                        bmi, bmi_status, bmr, tdee,
+                        target_calories, target_protein_g, target_carb_g, target_fat_g
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        admin_user,
+                        admin_name,
+                        new_hash,
+                        25,
+                        "Male",
+                        170.0,
+                        68.0,
+                        "moderate",
+                        "maintain",
+                        bio["bmi"],
+                        bio["bmi_status"],
+                        bio["bmr"],
+                        bio["tdee"],
+                        bio["target_calories"],
+                        bio["target_protein_g"],
+                        bio["target_carb_g"],
+                        bio["target_fat_g"],
+                    ),
+                )
+        _admin_synced = True
+
+
 def _serialize_user(row: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "username": row["username"],
         "name": row["name"],
+        "is_admin": is_admin_username(row["username"]),
         "age": int(row["age"]),
         "gender": row["gender"],
         "height_cm": float(row["height_cm"]),
@@ -137,7 +233,10 @@ def register_user(
     goal: str = "maintain",
 ) -> Tuple[str, Dict[str, Any]]:
     photo_store.ensure_schema()
+    sync_admin_account()
     clean_username = _normalize_username(username)
+    if is_admin_username(clean_username):
+        raise AuthError("This username is reserved for admin.", status_code=403)
     clean_name = _validate_name(name)
     _validate_password(password)
     bio = _compute_bio(age, gender, height_cm, weight_kg, activity_level, goal)
@@ -188,6 +287,7 @@ def register_user(
 
 def login_user(username: str, password: str) -> Tuple[str, Dict[str, Any]]:
     photo_store.ensure_schema()
+    sync_admin_account()
     clean_username = (username or "").strip().lower()
     if not clean_username or not password:
         raise AuthError("Username and password are required.", status_code=400)
